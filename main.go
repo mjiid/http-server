@@ -8,38 +8,25 @@ import (
 	"time"
 
 	"github.com/mjiid/http-server/internal"
+	"github.com/mjiid/http-server/internal/request"
+	"github.com/mjiid/http-server/internal/response"
 )
 
-var HTTP_VERSION string = "HTTP/1.1"
-
-func parseContent(requestContent []byte, conn net.Conn) {
+func parseContent(requestContent [][]byte, conn net.Conn, bufReader *bufio.Reader) {
 	writer := bufio.NewWriter(conn)
-	response := "hello, world!"
-	httpResponse := internal.HttpResponse{
-		StatusLine:    internal.OK,
-		Date:          time.Now(),
-		Server:        conn.LocalAddr().String(),
-		ContentType:   "text/plain",
-		ContentLength: len(response),
-		CacheControl:  "no-cache",
-		Connection:    "keep-alive",
-	}
 
-	headers := make(map[string]any)
+	httpRequest := request.ParseRequest(requestContent, bufReader)
 
-	headers["Content-Type"] = httpResponse.ContentType
-	headers["Content-Length"] = httpResponse.ContentLength
-	headers["Connection"] = httpResponse.Connection
-	headers["Cache-Control"] = httpResponse.CacheControl
+	httpResponse := response.CreateHttpResponse(httpRequest)
 
-	fmt.Fprintf(writer, "%s %d %s\r\n", HTTP_VERSION, httpResponse.StatusLine.Code, httpResponse.StatusLine.Text)
+	fmt.Fprintf(writer, "%s %d %s\r\n", internal.ProtocolVersion, httpResponse.StatusLine.Code, httpResponse.StatusLine.Text)
 
-	for k, v := range headers {
+	for k, v := range httpResponse.Headers {
 		fmt.Fprintf(writer, "%s: %v\r\n", k, v)
 	}
 	writer.Write([]byte("\r\n"))
 
-	writer.Write([]byte(response))
+	writer.Write([]byte(httpResponse.Body))
 
 	writer.Flush()
 
@@ -55,7 +42,7 @@ func handleConnection(conn net.Conn) {
 
 	timeoutDuration := 1 * time.Minute
 	bufReader := bufio.NewReader(conn)
-	var requestContent []byte
+	var requestContent [][]byte
 
 	for {
 		conn.SetReadDeadline(time.Now().Add(timeoutDuration))
@@ -70,10 +57,10 @@ func handleConnection(conn net.Conn) {
 			break
 		}
 
-		requestContent = append(requestContent, bytes...)
+		requestContent = append(requestContent, bytes)
 	}
 
-	parseContent(requestContent, conn)
+	parseContent(requestContent, conn, bufReader)
 
 }
 
