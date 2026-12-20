@@ -20,8 +20,8 @@ func ParseRequest(requestContent [][]byte, bufReader *bufio.Reader) HttpRequest 
 	var requestBody []byte
 
 	for _, line := range requestContent[1:] {
-		record := strings.Split(string(line), ":")
-		requestHeaders[record[0]] = strings.Trim(record[1], " ")
+		record, value, _ := strings.Cut(string(line), ":")
+		requestHeaders[record] = strings.Trim(value, " ")
 	}
 
 	if contentLength, ok := requestHeaders["Content-Length"].(string); ok {
